@@ -96,7 +96,7 @@ public partial class Plugin
             {
                 string publicTitle = _publicTitle.ToString();
                 _prevPublicTitle = publicTitle;
-                if (publicTitle.StartsWith(HUDLCD_TAG))
+                if (TryGetTagSurfaceIndex(publicTitle, false, out int titleSurfaceIndex) && titleSurfaceIndex == 0)
                 {
                     ParseConfig(Comp, publicTitle, out _topLeft, out _scale, out _textColor);
                     _configFromTitle = true;
@@ -111,24 +111,17 @@ public partial class Plugin
             if (!string.IsNullOrWhiteSpace(Comp.m_block.CustomData))
             {
                 string[] lines = Comp.m_block.CustomData.ToLower().Split(_newline, StringSplitOptions.RemoveEmptyEntries);
-                int surfaceIndex = 0;
                 for (int l = 0; l < lines.Length; l++)
                 {
                     string line = lines[l];
-                    if (surfaceIndex > SurfaceIndex)
-                        break; // config for this surface not found
-
-                    bool tagFound = Settings.ScanAllText ? line.Contains(HUDLCD_TAG) : line.StartsWith(HUDLCD_TAG);
-                    if (string.IsNullOrWhiteSpace(line) || !tagFound)
+                    if (string.IsNullOrWhiteSpace(line) ||
+                        !TryGetTagSurfaceIndex(line, Settings.ScanAllText, out int lineSurfaceIndex) ||
+                        lineSurfaceIndex != SurfaceIndex)
                         continue;
 
-                    if (surfaceIndex == SurfaceIndex)
-                    {
-                        ParseConfig(Comp, line, out _topLeft, out _scale, out _textColor);
-                        _configFromTitle = false;
-                        return true;
-                    }
-                    surfaceIndex++;
+                    ParseConfig(Comp, line, out _topLeft, out _scale, out _textColor);
+                    _configFromTitle = false;
+                    return true;
                 }
             }
             _configFromTitle = null;

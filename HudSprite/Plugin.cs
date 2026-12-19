@@ -100,7 +100,7 @@ public partial class Plugin : IPlugin
                 continue;
             }
 
-            if (block is MyTextPanel panel && panel.PublicTitle.ToString().StartsWith(HUDLCD_TAG))
+            if (block is MyTextPanel panel && TryGetTagSurfaceIndex(panel.PublicTitle.ToString(), false, out int titleSurfaceIndex) && titleSurfaceIndex == 0)
             {
                 if (TryAddSurface(surfaceProvider, 0))
                 {
@@ -108,21 +108,17 @@ public partial class Plugin : IPlugin
                 }
             }
 
+            int surfaceCount = Math.Max(1, surfaceProvider.SurfaceCount);
             string[] lines = block.CustomData.ToLower().Split(_newline, StringSplitOptions.RemoveEmptyEntries);
-            int surfaceIndex = 0;
             foreach (var line in lines)
             {
-                if (surfaceIndex >= Math.Max(1, surfaceProvider.SurfaceCount))
-                    break;
-
-                bool tagFound = Settings.ScanAllText ? line.Contains(HUDLCD_TAG) : line.StartsWith(HUDLCD_TAG);
-                if (string.IsNullOrWhiteSpace(line) || !tagFound)
+                if (string.IsNullOrWhiteSpace(line) || !TryGetTagSurfaceIndex(line, Settings.ScanAllText, out int surfaceIndex))
                     continue;
 
-                if (TryAddSurface(surfaceProvider, surfaceIndex))
-                {
-                    surfaceIndex++;
-                }
+                if (surfaceIndex >= surfaceCount)
+                    continue;
+
+                TryAddSurface(surfaceProvider, surfaceIndex);
             }
         }
 
@@ -139,6 +135,30 @@ public partial class Plugin : IPlugin
             Surfaces.TryAdd(surface, data);
             return true;
         }
+    }
+
+    /// <summary>
+    /// Finds the hudlcd tag in <paramref name="text"/> and reads the optional surface number that follows it
+    /// (e.g. "hudlcd2:..." targets surface 2). A tag without a number targets surface 0.
+    /// </summary>
+    /// <param name="text">Lowercase text to search.</param>
+    /// <param name="scanAll">True to find the tag anywhere in the text, false to require it at the start.</param>
+    /// <returns>False if no valid tag is found.</returns>
+    internal static bool TryGetTagSurfaceIndex(string text, bool scanAll, out int surfaceIndex)
+    {
+        surfaceIndex = 0;
+        int tagIndex = scanAll
+            ? text.IndexOf(HUDLCD_TAG, StringComparison.Ordinal)
+            : (text.StartsWith(HUDLCD_TAG, StringComparison.Ordinal) ? 0 : -1);
+        if (tagIndex < 0)
+            return false;
+
+        int start = tagIndex + HUDLCD_TAG.Length;
+        int end = start;
+        while (end < text.Length && text[end] >= '0' && text[end] <= '9')
+            end++;
+
+        return end == start || int.TryParse(text.Substring(start, end - start), out surfaceIndex);
     }
 
     private static void ClearLcds()
