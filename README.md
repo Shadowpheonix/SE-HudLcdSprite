@@ -1,10 +1,13 @@
-# SE-HudLcdSprite (HudLcd 3)
+# SE-HudLcdSprite (HudLcd 3) - Modified
 
 A client-side plugin for **Space Engineers 1** that draws LCD and text-surface content directly on your HUD.
-This project is based on [StarCpt/SE-HudLcdSprite](https://github.com/StarCpt/SE-HudLcdSprite), which was based on [HudLCd](https://github.com/Jawastew/HudLcd).
-It incorporates the features implemented by Kapitan Oczywisty's [HudLcd v2 1/2 beta w/ Multi-screen blocks](https://steamcommunity.com/sharedfiles/filedetails/?id=2005632342).
 
-This fork adds explicit surface selection (`hudlcd#`).
+This project is based on [StarCpt/SE-HudLcdSprite](https://github.com/StarCpt/SE-HudLcdSprite), which was based on [Jawastew/HudLCd](https://github.com/Jawastew/HudLcd) but gave no attribution or mention of the licensing.
+
+It incorporates features implemented by Kapitan Oczywisty's [HudLcd v2 1/2 beta w/ Multi-screen blocks](https://steamcommunity.com/sharedfiles/filedetails/?id=2005632342).
+
+!!! NOTE: I have minimal coding skills.  All changes made in this fork were done using AI (including merging of the code written by others).
+
 
 ## Requirements
 
