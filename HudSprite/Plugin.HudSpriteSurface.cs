@@ -357,7 +357,7 @@ public partial class Plugin
                     return false;
                 }
 
-                if (Comp.m_block.OwnerId != player.IdentityId)
+                if (Comp.m_block.OwnerId != player.Identity.IdentityId)
                 {
                     return false;
                 }
