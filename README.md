@@ -38,25 +38,25 @@ hudlcd#:X:Y:Scale:Color
 | X | Left edge of the surface: `-1` left to `1` right | `-0.98` |
 | Y | Top edge of the surface: `1` top to `-1` bottom | `-0.2` |
 | Scale | Size multiplier | LCD font size |
-| Color | Named color for text (e.g. `red`) | LCD font color |
+| Color | Named color or hexadecimal RGB (`RRGGBB` or `RR,GG,BB`; each component `00`–`FF`) | LCD font color |
 
 Leave a field empty to keep its default, e.g. `hudlcd::0.5`.
 
 Additional syntax can be included in the same tag text:
 
 ```
-hudlcd1 -1*0.5 @1.0 #red monospace background=blue,127 opacity=192 range=100 nohide first
+hudlcd1 -1*0.5 @1.0 #red monospace background=blue,50 opacity=75 range=100 nohide first
 ```
 
 | Additional syntax | Description | Default |
 |---|---|---|
 | `X*Y` | Surface position, using the same `-1` to `1` coordinate range | `-0.98*-0.2` |
 | `@Scale` | Text scale multiplier | LCD font size |
-| `#Color` | Named color or `R,G,B` value | LCD font color |
+| `#Color` | Named color, `RRGGBB`, or `RR,GG,BB` hexadecimal RGB components (`00`–`FF`) | LCD font color |
 | `monospace` | Uses the monospace font | LCD font |
-| `background=Color,Opacity` | Draws a background behind the text | Disabled |
+| `background=Color,Opacity` | Draws a background behind the text; opacity is a percentage from `0` to `100` | Disabled |
 | `bg=Color,Opacity` | Short form of `background` | Disabled |
-| `opacity=N` | Overall surface opacity from `0` (transparent) to `255` (opaque), including text, backgrounds, and script-rendered content | `255` |
+| `opacity=N` | Overall surface opacity from `0` (transparent) to `100` (fully opaque), including text, backgrounds, and script-rendered content | `100` |
 | `range=N` | Shows the surface only on foot within `N` meters and only for the player who owns the block | Disabled |
 | `nohide` | Keeps the surface independent of normal HUD hiding | Disabled |
 | `first` | Allows drawing in first-person view | Any view |
@@ -76,7 +76,7 @@ hudlcd1 -1*0.5 @1.0 #red monospace background=blue,127 opacity=192 range=100 noh
 
 ### Inline color tags (Text and Images content)
 
-`<color=name>`, `<color=r,g,b>`, `<color=r,g,b,a>`, and `<reset>`. A color stays active until changed or reset, including on following lines.
+`<color=name>`, `<color=RRGGBB>`, `<color=RR,GG,BB>`, `<color=RR,GG,BB,AA>`, and `<reset>`. Hexadecimal color components range from `00` to `FF`. A color stays active until changed or reset, including on following lines.
 
 ## Settings
 

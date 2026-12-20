@@ -47,7 +47,7 @@ public partial class Plugin
         public Color TextColor => _textColor;
         public bool HasBackground => _hasBackground;
         public Color BackgroundColor => _backgroundColor;
-        public byte Opacity => _opacity;
+        public int Opacity => _opacity;
         public bool NoHideHud => _noHideHud;
 
         private Vector2 _topLeft;
@@ -55,7 +55,7 @@ public partial class Plugin
         private Color _textColor;
         private bool _hasBackground;
         private Color _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
-        private byte _opacity = byte.MaxValue;
+        private int _opacity = 100;
         private bool _noHideHud;
         private bool _hasRange;
         private int _range = 100;
@@ -180,7 +180,7 @@ public partial class Plugin
             textColor = comp.FontColor;
             _hasBackground = false;
             _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
-            _opacity = byte.MaxValue;
+            _opacity = 100;
             _noHideHud = false;
             _hasRange = false;
             _range = 100;
@@ -206,7 +206,10 @@ public partial class Plugin
                         scaleD = (float)TryParseOrDefault(args[i], scaleD);
                         break;
                     case 4:
-                        textColor = _colorByName.GetValueOrDefault(args[i].Trim().ToLower(), textColor);
+                        if (TryParseConfigColor(args[i], out Color colonTextColor))
+                        {
+                            textColor = colonTextColor;
+                        }
                         break;
                     case 5:
                         // text shadow; not used
@@ -227,10 +230,13 @@ public partial class Plugin
                 scaleD = TryParseOrDefault(match.Groups[1].Value, scaleD);
             }
 
-            match = Regex.Match(text, @"(?ix)#\s*([a-z]+|\d{1,3},\d{1,3},\d{1,3})");
+            match = Regex.Match(text, @"(?ix)#\s*([a-z]+|[0-9a-f]{6}|[0-9a-f]{2},[0-9a-f]{2},[0-9a-f]{2})");
             if (match.Success)
             {
-                TryParseConfigColor(match.Groups[1].Value, out textColor);
+                if (TryParseConfigColor(match.Groups[1].Value, out Color configTextColor))
+                {
+                    textColor = configTextColor;
+                }
             }
 
             if (text.IndexOf("monospace", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -243,15 +249,15 @@ public partial class Plugin
             match = Regex.Match(text, @"(?ix)\bopacity\b\s*=\s*(?<opacity>\d+)\b");
             if (match.Success && int.TryParse(match.Groups["opacity"].Value, out int opacity))
             {
-                _opacity = (byte)MathHelper.Clamp(opacity, 0, 255);
+                _opacity = MathHelper.Clamp(opacity, 0, 100);
             }
 
-            match = Regex.Match(text, @"(?ix)\b(?:background|bg)\b(?:\s*=\s*(?<color>[a-z]+|\d{1,3},\d{1,3},\d{1,3})(?:\s*,\s*(?<opacity>\d{1,3}))?)?");
+            match = Regex.Match(text, @"(?ix)\b(?:background|bg)\b(?:\s*=\s*(?<color>[a-z]+|[0-9a-f]{6}|[0-9a-f]{2},[0-9a-f]{2},[0-9a-f]{2})(?:\s*,\s*(?<opacity>\d+))?)?");
             if (match.Success)
             {
                 _hasBackground = true;
                 string colorText = match.Groups["color"].Value;
-                int backgroundOpacity = 127;
+                int backgroundOpacity = 50;
                 if (!string.IsNullOrEmpty(match.Groups["opacity"].Value))
                 {
                     int.TryParse(match.Groups["opacity"].Value, out backgroundOpacity);
@@ -259,15 +265,15 @@ public partial class Plugin
 
                 if (string.IsNullOrEmpty(colorText))
                 {
-                    _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
+                    _backgroundColor = Color.Black;
                 }
                 else if (TryParseConfigColor(colorText, out Color backgroundColor))
                 {
                     _backgroundColor = backgroundColor;
-                    _backgroundColor.A = (byte)MathHelper.Clamp(backgroundOpacity, 0, 255);
                 }
+                _backgroundColor.A = (byte)(MathHelper.Clamp(backgroundOpacity, 0, 100) * byte.MaxValue / 100);
             }
-            _backgroundColor.A = (byte)(_backgroundColor.A * _opacity / byte.MaxValue);
+            _backgroundColor.A = (byte)(_backgroundColor.A * _opacity / 100);
 
             match = Regex.Match(text, @"(?ix)\brange\b(?:\s*=\s*(?<range>\d+))?");
             if (match.Success)
@@ -323,9 +329,18 @@ public partial class Plugin
 
             string[] parts = text.Split(',');
             if (parts.Length == 3 &&
-                byte.TryParse(parts[0], out byte r) &&
-                byte.TryParse(parts[1], out byte g) &&
-                byte.TryParse(parts[2], out byte b))
+                byte.TryParse(parts[0], System.Globalization.NumberStyles.HexNumber, null, out byte r) &&
+                byte.TryParse(parts[1], System.Globalization.NumberStyles.HexNumber, null, out byte g) &&
+                byte.TryParse(parts[2], System.Globalization.NumberStyles.HexNumber, null, out byte b))
+            {
+                color = new Color(r, g, b);
+                return true;
+            }
+
+            if (text.Length == 6 &&
+                byte.TryParse(text.Substring(0, 2), System.Globalization.NumberStyles.HexNumber, null, out r) &&
+                byte.TryParse(text.Substring(2, 2), System.Globalization.NumberStyles.HexNumber, null, out g) &&
+                byte.TryParse(text.Substring(4, 2), System.Globalization.NumberStyles.HexNumber, null, out b))
             {
                 color = new Color(r, g, b);
                 return true;
@@ -347,17 +362,13 @@ public partial class Plugin
                 return false;
             }
 
-            bool onFoot = MySession.Static.ControlledEntity is null;
-
             if (_hasRange)
             {
                 var player = MySession.Static.LocalHumanPlayer;
-                if (!onFoot || player is null)
-                {
-                    return false;
-                }
-
-                if (Comp.m_block.OwnerId != player.Identity.IdentityId)
+                if (player is null ||
+                    player.Controller.ControlledEntity is IMyTerminalBlock ||
+                    Comp.m_block.OwnerId == 0L ||
+                    Comp.m_block.OwnerId != player.Identity.IdentityId)
                 {
                     return false;
                 }
@@ -572,7 +583,7 @@ public partial class Plugin
                 }
             }
 
-            if (ShouldDraw && Comp.ContentType is ContentType.SCRIPT && _opacity < byte.MaxValue)
+            if (ShouldDraw && Comp.ContentType is ContentType.SCRIPT && _opacity < 100)
             {
                 DrawScriptSurface();
             }
@@ -588,13 +599,22 @@ public partial class Plugin
             }
             else
             {
+                if (str.Length == 6 &&
+                    byte.TryParse(str.Substring(0, 2), System.Globalization.NumberStyles.HexNumber, null, out byte hexR) &&
+                    byte.TryParse(str.Substring(2, 2), System.Globalization.NumberStyles.HexNumber, null, out byte hexG) &&
+                    byte.TryParse(str.Substring(4, 2), System.Globalization.NumberStyles.HexNumber, null, out byte hexB))
+                {
+                    color = new Color(hexR, hexG, hexB);
+                    return true;
+                }
+
                 string[] args = str.Split([','], 4);
                 if (args.Length == 3)
                 {
                     // only rgb
-                    if (byte.TryParse(args[0], out byte r) &&
-                        byte.TryParse(args[1], out byte g) &&
-                        byte.TryParse(args[2], out byte b))
+                    if (byte.TryParse(args[0], System.Globalization.NumberStyles.HexNumber, null, out byte r) &&
+                        byte.TryParse(args[1], System.Globalization.NumberStyles.HexNumber, null, out byte g) &&
+                        byte.TryParse(args[2], System.Globalization.NumberStyles.HexNumber, null, out byte b))
                     {
                         color = new Color(r, g, b);
                         return true;
@@ -603,10 +623,10 @@ public partial class Plugin
                 else if (args.Length == 4)
                 {
                     // rgba
-                    if (byte.TryParse(args[0], out byte r) &&
-                        byte.TryParse(args[1], out byte g) &&
-                        byte.TryParse(args[2], out byte b) &&
-                        byte.TryParse(args[3], out byte a))
+                    if (byte.TryParse(args[0], System.Globalization.NumberStyles.HexNumber, null, out byte r) &&
+                        byte.TryParse(args[1], System.Globalization.NumberStyles.HexNumber, null, out byte g) &&
+                        byte.TryParse(args[2], System.Globalization.NumberStyles.HexNumber, null, out byte b) &&
+                        byte.TryParse(args[3], System.Globalization.NumberStyles.HexNumber, null, out byte a))
                     {
                         color = new Color(r, g, b, a);
                         return true;
@@ -620,7 +640,7 @@ public partial class Plugin
         private void DrawString(string text, Vector2 pos, float scale, Color color)
         {
             Vector2 normalizedPos = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(pos, true);
-            color.A = (byte)(color.A * _opacity / byte.MaxValue);
+            color.A = (byte)(color.A * _opacity / 100);
             int fontId = (int)Comp.Font.SubtypeId;
             if (_fontOverride.Equals("Monospace", StringComparison.OrdinalIgnoreCase))
             {
@@ -675,7 +695,7 @@ public partial class Plugin
                 Vector2.One,
                 Vector2.UnitX,
                 Vector2.One,
-                new Color(byte.MaxValue, byte.MaxValue, byte.MaxValue, _opacity),
+                new Color(byte.MaxValue, byte.MaxValue, byte.MaxValue, (byte)(_opacity * byte.MaxValue / 100)),
                 new Vector2(width, height) * 0.5f,
                 ignoreBounds: false,
                 null);
