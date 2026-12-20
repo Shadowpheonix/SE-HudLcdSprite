@@ -47,7 +47,7 @@ public partial class Plugin
         public Color TextColor => _textColor;
         public bool HasBackground => _hasBackground;
         public Color BackgroundColor => _backgroundColor;
-        public int Opacity => _opacity;
+        public float Opacity => _opacity;
         public bool NoHideHud => _noHideHud;
 
         private Vector2 _topLeft;
@@ -55,7 +55,7 @@ public partial class Plugin
         private Color _textColor;
         private bool _hasBackground;
         private Color _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
-        private int _opacity = 100;
+        private float _opacity = 1f;
         private bool _noHideHud;
         private bool _hasRange;
         private int _range = 100;
@@ -180,7 +180,7 @@ public partial class Plugin
             textColor = comp.FontColor;
             _hasBackground = false;
             _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
-            _opacity = 100;
+            _opacity = 1f;
             _noHideHud = false;
             _hasRange = false;
             _range = 100;
@@ -246,10 +246,10 @@ public partial class Plugin
 
             _noHideHud = text.IndexOf("nohide", StringComparison.OrdinalIgnoreCase) >= 0;
 
-            match = Regex.Match(text, @"(?ix)\bopacity\b\s*=\s*(?<opacity>\d+)\b");
-            if (match.Success && int.TryParse(match.Groups["opacity"].Value, out int opacity))
+            match = Regex.Match(text, @"(?ix)\bopacity\b\s*=\s*(?<opacity>(?:\d+(?:\.\d*)?|\.\d+))(?=$|\s)");
+            if (match.Success && float.TryParse(match.Groups["opacity"].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float opacity))
             {
-                _opacity = MathHelper.Clamp(opacity, 0, 100);
+                _opacity = MathHelper.Clamp(opacity, 0f, 1f);
             }
 
             match = Regex.Match(text, @"(?ix)\b(?:background|bg)\b(?:\s*=\s*(?<color>[a-z]+|[0-9a-f]{6}|[0-9a-f]{2},[0-9a-f]{2},[0-9a-f]{2})(?:\s*,\s*(?<opacity>\d+))?)?");
@@ -273,7 +273,7 @@ public partial class Plugin
                 }
                 _backgroundColor.A = (byte)(MathHelper.Clamp(backgroundOpacity, 0, 100) * byte.MaxValue / 100);
             }
-            _backgroundColor.A = (byte)(_backgroundColor.A * _opacity / 100);
+            _backgroundColor.A = (byte)(_backgroundColor.A * _opacity);
 
             match = Regex.Match(text, @"(?ix)\brange\b(?:\s*=\s*(?<range>\d+))?");
             if (match.Success)
@@ -365,17 +365,23 @@ public partial class Plugin
             if (_hasRange)
             {
                 var player = MySession.Static.LocalHumanPlayer;
-                if (player is null ||
-                    player.Controller.ControlledEntity is IMyTerminalBlock ||
-                    Comp.m_block.OwnerId == 0L ||
-                    Comp.m_block.OwnerId != player.Identity.IdentityId)
+                if (player is null)
                 {
                     return false;
                 }
 
-                Vector3D blockPosition = Comp.m_block.PositionComp.GetPosition();
-                Vector3D playerPosition = player.GetPosition();
-                return Vector3D.Distance(blockPosition, playerPosition) <= _range;
+                if (player.Controller.ControlledEntity is not IMyTerminalBlock)
+                {
+                    if (Comp.m_block.OwnerId == 0L ||
+                        Comp.m_block.OwnerId != player.Identity.IdentityId)
+                    {
+                        return false;
+                    }
+
+                    Vector3D blockPosition = Comp.m_block.PositionComp.GetPosition();
+                    Vector3D playerPosition = player.GetPosition();
+                    return Vector3D.Distance(blockPosition, playerPosition) <= _range;
+                }
             }
 
             if (MySession.Static.ControlledEntity is not MyCockpit)
@@ -583,7 +589,7 @@ public partial class Plugin
                 }
             }
 
-            if (ShouldDraw && Comp.ContentType is ContentType.SCRIPT && _opacity < 100)
+            if (ShouldDraw && Comp.ContentType is ContentType.SCRIPT && _opacity < 1f)
             {
                 DrawScriptSurface();
             }
@@ -640,7 +646,7 @@ public partial class Plugin
         private void DrawString(string text, Vector2 pos, float scale, Color color)
         {
             Vector2 normalizedPos = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(pos, true);
-            color.A = (byte)(color.A * _opacity / 100);
+            color.A = (byte)(color.A * _opacity);
             int fontId = (int)Comp.Font.SubtypeId;
             if (_fontOverride.Equals("Monospace", StringComparison.OrdinalIgnoreCase))
             {
@@ -695,7 +701,7 @@ public partial class Plugin
                 Vector2.One,
                 Vector2.UnitX,
                 Vector2.One,
-                new Color(byte.MaxValue, byte.MaxValue, byte.MaxValue, (byte)(_opacity * byte.MaxValue / 100)),
+                new Color(byte.MaxValue, byte.MaxValue, byte.MaxValue, (byte)(_opacity * byte.MaxValue)),
                 new Vector2(width, height) * 0.5f,
                 ignoreBounds: false,
                 null);

@@ -45,7 +45,7 @@ Leave a field empty to keep its default, e.g. `hudlcd::0.5`.
 Additional syntax can be included in the same tag text:
 
 ```
-hudlcd1 -1*0.5 @1.0 #red monospace background=blue,50 opacity=75 range=100 nohide first
+hudlcd1 -1*0.5 @1.0 #red monospace background=blue,50 opacity=0.75 range=100 nohide first
 ```
 
 | Additional syntax | Description | Default |
@@ -56,8 +56,8 @@ hudlcd1 -1*0.5 @1.0 #red monospace background=blue,50 opacity=75 range=100 nohid
 | `monospace` | Uses the monospace font | LCD font |
 | `background=Color,Opacity` | Draws a background behind the text; opacity is a percentage from `0` to `100` | Disabled |
 | `bg=Color,Opacity` | Short form of `background` | Disabled |
-| `opacity=N` | Overall surface opacity from `0` (transparent) to `100` (fully opaque), including text, backgrounds, and script-rendered content | `100` |
-| `range=N` | Shows the surface only on foot within `N` meters and only for the player who owns the block | Disabled |
+| `opacity=N` | Overall surface opacity from `0.0` (transparent) to `1.0` (fully opaque), including text, backgrounds, and script-rendered content | `1.0` |
+| `range=N` | Limits on-foot visibility to `N` meters and the block owner; in a cockpit, normal same-grid visibility applies | Disabled |
 | `nohide` | Keeps the surface independent of normal HUD hiding | Disabled |
 | `first` | Allows drawing in first-person view | Any view |
 | `third` | Allows drawing in third-person view | Any view |
@@ -93,7 +93,7 @@ Stored in `Storage/HudSpriteSettings.json` in your Space Engineers user data fol
 
 Previously, tagged Custom Data lines were assigned to surfaces in order (first tagged line to surface 0, second to surface 1, and so on). Now an unnumbered tag always means surface 0, and other surfaces need an explicit number. Existing setups that relied on multiple unnumbered lines must be renumbered.
 
-The additional HudLcd syntax is also supported: Custom Name priority, position/scale/color syntax, monospace text, backgrounds, player-only range limits, view restrictions, and `nohide`. Range mode does not include faction or ownership-sharing support.
+The additional HudLcd syntax is also supported: Custom Name priority, position/scale/color syntax, monospace text, backgrounds, player-only on-foot range limits, view restrictions, and `nohide`. Range mode does not include faction or ownership-sharing support.
 
 ## Limitations
 

@@ -23,7 +23,7 @@ public class Patch_MyRender11_DrawGameScene
 
         foreach (var (comp, data) in Plugin.Surfaces)
         {
-            if (data.Opacity < 100 || !data.ShouldDraw || comp.ContentType is not ContentType.SCRIPT)
+            if (data.Opacity < 1f || !data.ShouldDraw || comp.ContentType is not ContentType.SCRIPT)
             {
                 continue;
             }
