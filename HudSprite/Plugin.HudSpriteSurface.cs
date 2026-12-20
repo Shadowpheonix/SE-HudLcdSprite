@@ -1,4 +1,6 @@
-﻿using Sandbox.Game.Entities.Blocks;
+﻿using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Blocks;
+using Sandbox.Game.World;
 using Sandbox.Graphics;
 using Sandbox.Graphics.GUI;
 using System;
@@ -622,7 +624,7 @@ public partial class Plugin
             int fontId = (int)Comp.Font.SubtypeId;
             if (_fontOverride.Equals("Monospace", StringComparison.OrdinalIgnoreCase))
             {
-                fontId = (int)_fontMonospace.SubtypeId;
+                fontId = (int)_fontMonospace;
             }
             MyRenderProxy.DrawString(fontId, normalizedPos, color, text, scale, float.PositiveInfinity, true);
         }
