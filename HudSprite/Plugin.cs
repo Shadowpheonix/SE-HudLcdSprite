@@ -60,8 +60,18 @@ public partial class Plugin : IPlugin
         }
         else
         {
-            ClearLcds();
-            _lastLcdGather = -1;
+            if (MySession.Static.GameplayFrameCounter - 100 > _lastLcdGather)
+            {
+                foreach (var entity in MyEntities.GetEntities())
+                {
+                    if (entity is MyCubeGrid grid)
+                    {
+                        GatherNewLcds(grid, rangeOnly: true);
+                    }
+                }
+
+                _lastLcdGather = MySession.Static.GameplayFrameCounter;
+            }
         }
 
         if (Surfaces.Count > 0)
@@ -91,7 +101,7 @@ public partial class Plugin : IPlugin
     public static readonly ConcurrentDictionary<MyTextPanelComponent, HudSpriteSurface> Surfaces = [];
     public static readonly HashSet<string> CreatedTextures = [];
 
-    private static void GatherNewLcds(MyCubeGrid grid)
+    private static void GatherNewLcds(MyCubeGrid grid, bool rangeOnly = false)
     {
         foreach (var block in grid.GetFatBlocks<MyTerminalBlock>())
         {
@@ -102,10 +112,8 @@ public partial class Plugin : IPlugin
 
             if (block is MyTextPanel panel && TryGetTagSurfaceIndex(panel.PublicTitle.ToString(), false, out int titleSurfaceIndex) && titleSurfaceIndex == 0)
             {
-                if (TryAddSurface(surfaceProvider, 0))
-                {
-                    continue;
-                }
+                TryAddSurface(surfaceProvider, 0, rangeOnly);
+                continue;
             }
 
             int surfaceCount = Math.Max(1, surfaceProvider.SurfaceCount);
@@ -113,7 +121,7 @@ public partial class Plugin : IPlugin
             {
                 if (nameSurfaceIndex < surfaceCount)
                 {
-                    TryAddSurface(surfaceProvider, nameSurfaceIndex);
+                    TryAddSurface(surfaceProvider, nameSurfaceIndex, rangeOnly);
                 }
             }
 
@@ -126,11 +134,11 @@ public partial class Plugin : IPlugin
                 if (surfaceIndex >= surfaceCount)
                     continue;
 
-                TryAddSurface(surfaceProvider, surfaceIndex);
+                TryAddSurface(surfaceProvider, surfaceIndex, rangeOnly);
             }
         }
 
-        static bool TryAddSurface(IMyTextSurfaceProvider surfaceProvider, int surfaceIndex)
+        static bool TryAddSurface(IMyTextSurfaceProvider surfaceProvider, int surfaceIndex, bool rangeOnly)
         {
             if (surfaceProvider.GetSurface(surfaceIndex) is not MyTextPanelComponent surface)
                 return false;
@@ -139,7 +147,12 @@ public partial class Plugin : IPlugin
                 return false;
 
             var data = new HudSpriteSurface(surfaceProvider, surface, surfaceIndex);
-            data.UpdateSettings();
+            if (!data.UpdateSettings() || rangeOnly && !data.HasRange)
+            {
+                data.Dispose();
+                return false;
+            }
+
             Surfaces.TryAdd(surface, data);
             return true;
         }

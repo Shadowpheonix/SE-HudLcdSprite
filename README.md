@@ -57,7 +57,7 @@ hudlcd1 -1*0.5 @1.0 #red monospace background=blue,50 opacity=0.75 range=100 noh
 | `background=Color,Opacity` | Draws a background behind the text; opacity is a percentage from `0` to `100` | Disabled |
 | `bg=Color,Opacity` | Short form of `background` | Disabled |
 | `opacity=N` | Overall surface opacity from `0.0` (transparent) to `1.0` (fully opaque), including text, backgrounds, and script-rendered content | `1.0` |
-| `range=N` | Limits on-foot visibility to `N` meters and the block owner; in a cockpit, normal same-grid visibility applies | Disabled |
+| `range=N` | On foot, shows the surface only within `N` meters and for the block owner; in a control seat, normal same-grid visibility applies. Range-tagged surfaces are discovered on loaded grids. | Disabled |
 | `nohide` | Keeps the surface independent of normal HUD hiding | Disabled |
 | `first` | Allows drawing in first-person view | Any view |
 | `third` | Allows drawing in third-person view | Any view |

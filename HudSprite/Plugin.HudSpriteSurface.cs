@@ -48,6 +48,7 @@ public partial class Plugin
         public bool HasBackground => _hasBackground;
         public Color BackgroundColor => _backgroundColor;
         public float Opacity => _opacity;
+        public bool HasRange => _hasRange;
         public bool NoHideHud => _noHideHud;
 
         private Vector2 _topLeft;
@@ -381,6 +382,12 @@ public partial class Plugin
                     Vector3D blockPosition = Comp.m_block.PositionComp.GetPosition();
                     Vector3D playerPosition = player.GetPosition();
                     return Vector3D.Distance(blockPosition, playerPosition) <= _range;
+                }
+
+                if (MySession.Static.ControlledEntity is not MyCockpit cockpit ||
+                    Comp.m_block.CubeGrid != cockpit.CubeGrid)
+                {
+                    return false;
                 }
             }
 
