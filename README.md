@@ -24,6 +24,10 @@ The plugin is active only while you control a cockpit.
 
 ### Tag syntax
 
+HudLcd 3 supports both the original colon syntax and the additional HudLcd beta syntax.
+
+Colon syntax:
+
 ```
 hudlcd#:X:Y:Scale:Color
 ```
@@ -38,8 +42,29 @@ hudlcd#:X:Y:Scale:Color
 
 Leave a field empty to keep its default, e.g. `hudlcd::0.5`.
 
+Beta syntax can be included in the same tag text:
+
+```
+hudlcd1 -1*0.5 @1.0 #red monospace background=blue,127 range=100 nohide first
+```
+
+| Beta syntax | Description | Default |
+|---|---|---|
+| `X*Y` | Surface position, using the same `-1` to `1` coordinate range | `-0.98*-0.2` |
+| `@Scale` | Text scale multiplier | LCD font size |
+| `#Color` | Named color or `R,G,B` value | LCD font color |
+| `monospace` | Uses the monospace font | LCD font |
+| `background=Color,Opacity` | Draws a background behind the text | Disabled |
+| `bg=Color,Opacity` | Short form of `background` | Disabled |
+| `range=N` | Shows the surface only on foot within `N` meters and only for the player who owns the block | Disabled |
+| `nohide` | Keeps the surface independent of normal HUD hiding | Disabled |
+| `first` | Allows drawing in first-person view | Any view |
+| `third` | Allows drawing in third-person view | Any view |
+| `camera` | Allows drawing while the camera controller is a camera block or controllable gun | Any view |
+
 ### Where to put the tag
 
+- **Custom Name** (any block with text surfaces): one line or embedded text can configure a surface. Custom Name has priority over Public Title and Custom Data.
 - **Custom Data** (any block with text surfaces): one line per surface. Case-insensitive. The tag must start the line unless *Scan all text* is enabled.
   ```
   hudlcd:-0.98:0.5:1.0:white
@@ -66,6 +91,8 @@ Stored in `Storage/HudSpriteSettings.json` in your Space Engineers user data fol
 ## Changes from the upstream behavior
 
 Previously, tagged Custom Data lines were assigned to surfaces in order (first tagged line to surface 0, second to surface 1, and so on). Now an unnumbered tag always means surface 0, and other surfaces need an explicit number. Existing setups that relied on multiple unnumbered lines must be renumbered.
+
+HudLcd beta syntax is also supported: Custom Name priority, beta position/scale/color syntax, monospace text, backgrounds, player-only range limits, view restrictions, and `nohide`. Range mode does not include faction or ownership-sharing support.
 
 ## Limitations
 

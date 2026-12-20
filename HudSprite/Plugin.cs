@@ -109,6 +109,14 @@ public partial class Plugin : IPlugin
             }
 
             int surfaceCount = Math.Max(1, surfaceProvider.SurfaceCount);
+            if (TryGetTagSurfaceIndex(block.CustomName.ToString(), Settings.ScanAllText, out int nameSurfaceIndex))
+            {
+                if (nameSurfaceIndex < surfaceCount)
+                {
+                    TryAddSurface(surfaceProvider, nameSurfaceIndex);
+                }
+            }
+
             string[] lines = block.CustomData.ToLower().Split(_newline, StringSplitOptions.RemoveEmptyEntries);
             foreach (var line in lines)
             {
