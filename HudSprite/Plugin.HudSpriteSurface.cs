@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using VRage.Game.Definitions;
 using VRage.Game.GUI.TextPanel;
 using VRage.Render11.Common;
@@ -14,6 +15,7 @@ using VRage.Utils;
 using VRageMath;
 using VRageRender;
 using VRageRender.Messages;
+using Sandbox.ModAPI.Ingame;
 
 namespace HudSprite;
 
@@ -26,15 +28,35 @@ public partial class Plugin
 
     public class HudSpriteSurface : IDisposable
     {
+        [Flags]
+        public enum RestrictionEnum
+        {
+            None = 0,
+            Camera = 1,
+            First = 2,
+            Third = 4,
+            Any = 7,
+        }
+
         public MyTextPanelComponent Comp { get; private set; }
         public int SurfaceIndex { get; }
         public Vector2 TopLeft => _topLeft;
         public float Scale => _scale;
         public Color TextColor => _textColor;
+        public bool HasBackground => _hasBackground;
+        public Color BackgroundColor => _backgroundColor;
+        public bool NoHideHud => _noHideHud;
 
         private Vector2 _topLeft;
         private float _scale;
         private Color _textColor;
+        private bool _hasBackground;
+        private Color _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
+        private bool _noHideHud;
+        private bool _hasRange;
+        private int _range = 100;
+        private RestrictionEnum _restrictions = RestrictionEnum.Any;
+        private string _fontOverride = "";
 
         public string? OffscreenTextureName { get; private set; }
         public bool ShouldDraw { get; private set; } = true;
@@ -44,6 +66,7 @@ public partial class Plugin
         private readonly StringBuilder? _publicTitle;
         private bool? _configFromTitle = null;
         private string? _prevPublicTitle = null;
+        private string? _prevCustomName = null;
         private string? _prevCustomDataText = null;
         private float _prevCompScale;
         private Color _prevCompColor;
@@ -70,11 +93,13 @@ public partial class Plugin
                 bool configChanged = false;
                 if (_configFromTitle == true)
                 {
-                    configChanged = _prevPublicTitle != _publicTitle?.ToString();
+                    configChanged = _prevPublicTitle != _publicTitle?.ToString() ||
+                                    _prevCustomName != Comp.m_block.CustomName.ToString();
                 }
                 else if (_configFromTitle == false)
                 {
-                    configChanged = _prevCustomDataText != Comp.m_block.CustomData;
+                    configChanged = _prevCustomDataText != Comp.m_block.CustomData ||
+                                    _prevCustomName != Comp.m_block.CustomName.ToString();
                 }
                 else
                 {
@@ -89,8 +114,24 @@ public partial class Plugin
             }
 
             _prevCustomDataText = Comp.m_block.CustomData;
+            _prevCustomName = Comp.m_block.CustomName.ToString();
             _prevCompScale = Comp.FontSize;
             _prevCompColor = Comp.FontColor;
+
+            if (!string.IsNullOrWhiteSpace(_prevCustomName))
+            {
+                string[] nameLines = _prevCustomName.ToLower().Split(_newline, StringSplitOptions.RemoveEmptyEntries);
+                foreach (string line in nameLines)
+                {
+                    if (TryGetTagSurfaceIndex(line, Settings.ScanAllText, out int lineSurfaceIndex) &&
+                        lineSurfaceIndex == SurfaceIndex)
+                    {
+                        ParseConfig(Comp, line, out _topLeft, out _scale, out _textColor);
+                        _configFromTitle = false;
+                        return true;
+                    }
+                }
+            }
 
             if (SurfaceIndex == 0 && _publicTitle != null)
             {
@@ -128,11 +169,18 @@ public partial class Plugin
             return false;
         }
 
-        private static void ParseConfig(MyTextPanelComponent comp, string text, out Vector2 topLeft, out float scale, out Color textColor)
+        private void ParseConfig(MyTextPanelComponent comp, string text, out Vector2 topLeft, out float scale, out Color textColor)
         {
             Vector2D posD = _defaultPos;
             double scaleD = comp.FontSize;
             textColor = comp.FontColor;
+            _hasBackground = false;
+            _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
+            _noHideHud = false;
+            _hasRange = false;
+            _range = 100;
+            _restrictions = RestrictionEnum.Any;
+            _fontOverride = "";
 
             int tagIndex = text.IndexOf(HUDLCD_TAG);
             string[] args = text.Substring(tagIndex).Trim().Split(_configSeparator, 6);
@@ -161,6 +209,89 @@ public partial class Plugin
                 }
             }
 
+            Match match = Regex.Match(text, @"(?ix)\b([\d.+-]+)\s*[x*]\s*([\d.+-]+)\b");
+            if (match.Success)
+            {
+                posD.X = TryParseOrDefault(match.Groups[1].Value, posD.X);
+                posD.Y = TryParseOrDefault(match.Groups[2].Value, posD.Y);
+            }
+
+            match = Regex.Match(text, @"(?ix)@\s*([\d.+-]+)");
+            if (match.Success)
+            {
+                scaleD = TryParseOrDefault(match.Groups[1].Value, scaleD);
+            }
+
+            match = Regex.Match(text, @"(?ix)#\s*([a-z]+|\d{1,3},\d{1,3},\d{1,3})");
+            if (match.Success)
+            {
+                TryParseConfigColor(match.Groups[1].Value, out textColor);
+            }
+
+            if (text.IndexOf("monospace", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                _fontOverride = "Monospace";
+            }
+
+            _noHideHud = text.IndexOf("nohide", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            match = Regex.Match(text, @"(?ix)\b(?:background|bg)\b(?:\s*=\s*(?<color>[a-z]+|\d{1,3},\d{1,3},\d{1,3})(?:\s*,\s*(?<opacity>\d{1,3}))?)?");
+            if (match.Success)
+            {
+                _hasBackground = true;
+                string colorText = match.Groups["color"].Value;
+                int opacity = 127;
+                if (!string.IsNullOrEmpty(match.Groups["opacity"].Value))
+                {
+                    int.TryParse(match.Groups["opacity"].Value, out opacity);
+                }
+
+                if (string.IsNullOrEmpty(colorText))
+                {
+                    _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
+                }
+                else if (TryParseConfigColor(colorText, out Color backgroundColor))
+                {
+                    _backgroundColor = backgroundColor;
+                    _backgroundColor.A = (byte)MathHelper.Clamp(opacity, 0, 255);
+                }
+            }
+
+            match = Regex.Match(text, @"(?ix)\brange\b(?:\s*=\s*(?<range>\d+))?");
+            if (match.Success)
+            {
+                _hasRange = true;
+                if (!string.IsNullOrEmpty(match.Groups["range"].Value))
+                {
+                    int.TryParse(match.Groups["range"].Value, out _range);
+                }
+                else
+                {
+                    _range = 100;
+                }
+            }
+
+            MatchCollection restrictionMatches = Regex.Matches(text, @"(?ix)\b(first|third|camera)\b");
+            if (restrictionMatches.Count > 0)
+            {
+                _restrictions = RestrictionEnum.None;
+                foreach (Match restriction in restrictionMatches)
+                {
+                    switch (restriction.Groups[1].Value.ToLower())
+                    {
+                        case "first":
+                            _restrictions |= RestrictionEnum.First;
+                            break;
+                        case "third":
+                            _restrictions |= RestrictionEnum.Third;
+                            break;
+                        case "camera":
+                            _restrictions |= RestrictionEnum.Camera;
+                            break;
+                    }
+                }
+            }
+
             // change [-1,1] top left, [1,-1] bottom right used by hudlcd to [0,0], [1,1] used by rendering
             posD.X = (posD.X + 1) * 0.5;
             posD.Y = (-posD.Y + 1) * 0.5;
@@ -170,9 +301,76 @@ public partial class Plugin
             scale = (float)scaleD;
         }
 
+        private bool TryParseConfigColor(string text, out Color color)
+        {
+            text = text.Trim().ToLower();
+            if (_colorByName.TryGetValue(text, out color))
+            {
+                return true;
+            }
+
+            string[] parts = text.Split(',');
+            if (parts.Length == 3 &&
+                byte.TryParse(parts[0], out byte r) &&
+                byte.TryParse(parts[1], out byte g) &&
+                byte.TryParse(parts[2], out byte b))
+            {
+                color = new Color(r, g, b);
+                return true;
+            }
+
+            color = TextColor;
+            return false;
+        }
+
         private static double TryParseOrDefault(string str, double defaultValue)
         {
             return double.TryParse(str, out var val) ? val : defaultValue;
+        }
+
+        private bool UpdateVisibility()
+        {
+            if (MySession.Static is null)
+            {
+                return false;
+            }
+
+            bool onFoot = MySession.Static.ControlledEntity is null;
+
+            if (_hasRange)
+            {
+                var player = MySession.Static.LocalHumanPlayer;
+                if (!onFoot || player is null)
+                {
+                    return false;
+                }
+
+                if (Comp.m_block.OwnerId != player.IdentityId)
+                {
+                    return false;
+                }
+
+                Vector3D blockPosition = Comp.m_block.PositionComp.GetPosition();
+                Vector3D playerPosition = player.GetPosition();
+                return Vector3D.Distance(blockPosition, playerPosition) <= _range;
+            }
+
+            if (MySession.Static.ControlledEntity is not MyCockpit)
+            {
+                return false;
+            }
+
+            if (_restrictions == RestrictionEnum.Any)
+            {
+                return true;
+            }
+
+            bool firstPerson = MySession.Static.CameraController.IsInFirstPersonView;
+            bool camera = MySession.Static.CameraController.Entity is IMyCameraBlock ||
+                          MySession.Static.CameraController.Entity is IMyUserControllableGun;
+
+            return (_restrictions & (firstPerson ? RestrictionEnum.First : RestrictionEnum.Third)) != 0 ||
+                   (_restrictions & RestrictionEnum.Camera) != 0 && camera;
         }
 
         private enum TagType
@@ -231,7 +429,7 @@ public partial class Plugin
                     return false;
                 }
 
-                ShouldDraw = !_blocksToNotDraw.Contains(Comp.m_block.EntityId);
+                ShouldDraw = !_blocksToNotDraw.Contains(Comp.m_block.EntityId) && UpdateVisibility();
 
                 if (ShouldDraw && Comp.m_textureGenerated && Comp.ContentType is ContentType.SCRIPT && Comp.m_block.IsWorking)
                 {
@@ -255,7 +453,9 @@ public partial class Plugin
                     // match original hudlcd position/line spacing
                     Vector2 offset;
                     float scale = Scale;
-                    if (Comp.Font.SubtypeId == _fontMonospace)
+                    bool useMonospace = Comp.Font.SubtypeId == _fontMonospace ||
+                                        _fontOverride.Equals("Monospace", StringComparison.OrdinalIgnoreCase);
+                    if (useMonospace)
                     {
                         offset = new Vector2(0, -0.0045f + (0.02825f * l)) * Scale;
                         scale *= 1.018f;
@@ -271,6 +471,11 @@ public partial class Plugin
                     }
 
                     var line = lines[l];
+                    if (_hasBackground)
+                    {
+                        float lineWidth = GetStringWidth(line, font, scale, screenWidth);
+                        DrawBackground(TopLeft + offset, lineWidth, scale);
+                    }
 
                     // identify tags
                     int i = 0;
@@ -398,7 +603,36 @@ public partial class Plugin
         private void DrawString(string text, Vector2 pos, float scale, Color color)
         {
             Vector2 normalizedPos = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(pos, true);
-            MyRenderProxy.DrawString((int)Comp.Font.SubtypeId, normalizedPos, color, text, scale, float.PositiveInfinity, true);
+            int fontId = (int)Comp.Font.SubtypeId;
+            if (_fontOverride.Equals("Monospace", StringComparison.OrdinalIgnoreCase))
+            {
+                fontId = (int)_fontMonospace.SubtypeId;
+            }
+            MyRenderProxy.DrawString(fontId, normalizedPos, color, text, scale, float.PositiveInfinity, true);
+        }
+
+        private void DrawBackground(Vector2 topLeft, float normalizedWidth, float scale)
+        {
+            Vector2 pixelTopLeft = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(topLeft, true);
+            float screenWidth = MyGuiManager.GetFullscreenRectangle().Width;
+            float screenHeight = MyGuiManager.GetFullscreenRectangle().Height;
+            float width = Math.Max(normalizedWidth * screenWidth, scale * 2f);
+            float height = scale * 32f;
+            Vector2 center = pixelTopLeft + new Vector2(width * 0.5f, height * 0.5f);
+            Vector2 size = new Vector2(width, height);
+            Vector2 right = Vector2.UnitX;
+
+            MyRenderProxy.DrawSpriteAtlas(
+                "SquareIgnoreDepth",
+                center,
+                Vector2.Zero,
+                Vector2.One,
+                right,
+                Vector2.One,
+                _backgroundColor,
+                size * 0.5f,
+                ignoreBounds: false,
+                null);
         }
 
         private float GetStringWidth(string text, MyFont font, float scale, float screenWidth)
