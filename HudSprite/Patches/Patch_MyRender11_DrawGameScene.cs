@@ -23,35 +23,37 @@ public class Patch_MyRender11_DrawGameScene
 
         foreach (var (comp, data) in Plugin.Surfaces)
         {
-            if (data.ShouldDraw && comp.ContentType is ContentType.SCRIPT)
+            if (data.Opacity < byte.MaxValue || !data.ShouldDraw || comp.ContentType is not ContentType.SCRIPT)
             {
-                IBlendState blendState;
-                IUserGeneratedTexture? sourceTex;
-
-                // camera lcd (remastered) compatibility
-                if (data.Comp.Script == "TSS_CameraDisplay_2")
-                {
-                    blendState = MyBlendStateManager.BlendReplaceNoAlphaChannel;
-                    sourceTex = TryGetCameraLcdRtv(data.Comp);
-                }
-                else
-                {
-                    blendState = MyBlendStateManager.BlendAlphaPremult;
-                    sourceTex = data.TryGetRenderTexture();
-                }
-
-                if (sourceTex is null)
-                {
-                    continue;
-                }
-
-                var vp = new MyViewport(
-                    data.TopLeft.X * renderTarget.Size.X,
-                    data.TopLeft.Y * renderTarget.Size.Y,
-                    comp.SurfaceSize.X * data.Scale,
-                    comp.SurfaceSize.Y * data.Scale);
-                CopyWithBlendState(blendState, renderTarget, sourceTex, vp, true);
+                continue;
             }
+
+            IBlendState blendState;
+            IUserGeneratedTexture? sourceTex;
+
+            // camera lcd (remastered) compatibility
+            if (data.Comp.Script == "TSS_CameraDisplay_2")
+            {
+                blendState = MyBlendStateManager.BlendReplaceNoAlphaChannel;
+                sourceTex = TryGetCameraLcdRtv(data.Comp);
+            }
+            else
+            {
+                blendState = MyBlendStateManager.BlendAlphaPremult;
+                sourceTex = data.TryGetRenderTexture();
+            }
+
+            if (sourceTex is null)
+            {
+                continue;
+            }
+
+            var vp = new MyViewport(
+                data.TopLeft.X * renderTarget.Size.X,
+                data.TopLeft.Y * renderTarget.Size.Y,
+                comp.SurfaceSize.X * data.Scale,
+                comp.SurfaceSize.Y * data.Scale);
+            CopyWithBlendState(blendState, renderTarget, sourceTex, vp, true);
         }
     }
 

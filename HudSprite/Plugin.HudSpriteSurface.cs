@@ -45,6 +45,7 @@ public partial class Plugin
         public Color TextColor => _textColor;
         public bool HasBackground => _hasBackground;
         public Color BackgroundColor => _backgroundColor;
+        public byte Opacity => _opacity;
         public bool NoHideHud => _noHideHud;
 
         private Vector2 _topLeft;
@@ -52,6 +53,7 @@ public partial class Plugin
         private Color _textColor;
         private bool _hasBackground;
         private Color _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
+        private byte _opacity = byte.MaxValue;
         private bool _noHideHud;
         private bool _hasRange;
         private int _range = 100;
@@ -176,6 +178,7 @@ public partial class Plugin
             textColor = comp.FontColor;
             _hasBackground = false;
             _backgroundColor = new Color(0f, 0f, 0f, 0.5f);
+            _opacity = byte.MaxValue;
             _noHideHud = false;
             _hasRange = false;
             _range = 100;
@@ -235,15 +238,21 @@ public partial class Plugin
 
             _noHideHud = text.IndexOf("nohide", StringComparison.OrdinalIgnoreCase) >= 0;
 
+            match = Regex.Match(text, @"(?ix)\bopacity\b\s*=\s*(?<opacity>\d+)\b");
+            if (match.Success && int.TryParse(match.Groups["opacity"].Value, out int opacity))
+            {
+                _opacity = (byte)MathHelper.Clamp(opacity, 0, 255);
+            }
+
             match = Regex.Match(text, @"(?ix)\b(?:background|bg)\b(?:\s*=\s*(?<color>[a-z]+|\d{1,3},\d{1,3},\d{1,3})(?:\s*,\s*(?<opacity>\d{1,3}))?)?");
             if (match.Success)
             {
                 _hasBackground = true;
                 string colorText = match.Groups["color"].Value;
-                int opacity = 127;
+                int backgroundOpacity = 127;
                 if (!string.IsNullOrEmpty(match.Groups["opacity"].Value))
                 {
-                    int.TryParse(match.Groups["opacity"].Value, out opacity);
+                    int.TryParse(match.Groups["opacity"].Value, out backgroundOpacity);
                 }
 
                 if (string.IsNullOrEmpty(colorText))
@@ -253,9 +262,10 @@ public partial class Plugin
                 else if (TryParseConfigColor(colorText, out Color backgroundColor))
                 {
                     _backgroundColor = backgroundColor;
-                    _backgroundColor.A = (byte)MathHelper.Clamp(opacity, 0, 255);
+                    _backgroundColor.A = (byte)MathHelper.Clamp(backgroundOpacity, 0, 255);
                 }
             }
+            _backgroundColor.A = (byte)(_backgroundColor.A * _opacity / byte.MaxValue);
 
             match = Regex.Match(text, @"(?ix)\brange\b(?:\s*=\s*(?<range>\d+))?");
             if (match.Success)
@@ -560,6 +570,11 @@ public partial class Plugin
                 }
             }
 
+            if (ShouldDraw && Comp.ContentType is ContentType.SCRIPT && _opacity < byte.MaxValue)
+            {
+                DrawScriptSurface();
+            }
+
             return true;
         }
 
@@ -603,6 +618,7 @@ public partial class Plugin
         private void DrawString(string text, Vector2 pos, float scale, Color color)
         {
             Vector2 normalizedPos = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(pos, true);
+            color.A = (byte)(color.A * _opacity / byte.MaxValue);
             int fontId = (int)Comp.Font.SubtypeId;
             if (_fontOverride.Equals("Monospace", StringComparison.OrdinalIgnoreCase))
             {
@@ -633,6 +649,54 @@ public partial class Plugin
                 size * 0.5f,
                 ignoreBounds: false,
                 null);
+        }
+
+        public void DrawScriptSurface()
+        {
+            string? textureName = TryGetScriptTextureName();
+            if (textureName is null ||
+                !MyManagers.FileTextures.TryGetTexture(textureName, out IUserGeneratedTexture texture) ||
+                !texture.IsLoaded)
+            {
+                return;
+            }
+
+            Vector2 pixelTopLeft = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(TopLeft, true);
+            float width = Comp.SurfaceSize.X * Scale;
+            float height = Comp.SurfaceSize.Y * Scale;
+            Vector2 center = pixelTopLeft + new Vector2(width * 0.5f, height * 0.5f);
+
+            MyRenderProxy.DrawSpriteAtlas(
+                textureName,
+                center,
+                Vector2.Zero,
+                Vector2.One,
+                Vector2.UnitX,
+                Vector2.One,
+                new Color(byte.MaxValue, byte.MaxValue, byte.MaxValue, _opacity),
+                new Vector2(width, height) * 0.5f,
+                ignoreBounds: false,
+                null);
+        }
+
+        private string? TryGetScriptTextureName()
+        {
+            if (Comp.Script == "TSS_CameraDisplay_2")
+            {
+                try
+                {
+                    if (Comp.m_block != null && Comp.Render != null)
+                    {
+                        return Comp.GetRenderTextureName();
+                    }
+                }
+                catch (NullReferenceException)
+                {
+                    return null;
+                }
+            }
+
+            return OffscreenTextureName;
         }
 
         private float GetStringWidth(string text, MyFont font, float scale, float screenWidth)

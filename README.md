@@ -4,7 +4,7 @@ A client-side plugin for **Space Engineers 1** that draws LCD and text-surface c
 
 This project is based on [StarCpt/SE-HudLcdSprite](https://github.com/StarCpt/SE-HudLcdSprite), which was based on [Jawastew/HudLCd](https://github.com/Jawastew/HudLcd) but gave no attribution or mention of the licensing.
 
-It incorporates features implemented by Kapitan Oczywisty's [HudLcd v2 1/2 beta w/ Multi-screen blocks](https://steamcommunity.com/sharedfiles/filedetails/?id=2005632342).
+It incorporates features implemented by Kapitan Oczywisty's [HudLcd v2 with Multi-screen blocks](https://steamcommunity.com/sharedfiles/filedetails/?id=2005632342).
 
 !!! NOTE: I have minimal coding skills.  All changes made in this fork were done using AI (including merging of the code written by others).
 
@@ -24,7 +24,7 @@ The plugin is active only while you control a cockpit.
 
 ### Tag syntax
 
-HudLcd 3 supports both the original colon syntax and the additional HudLcd beta syntax.
+HudLcd 3 supports both the original colon syntax and the additional HudLcd tag syntax.
 
 Colon syntax:
 
@@ -42,13 +42,13 @@ hudlcd#:X:Y:Scale:Color
 
 Leave a field empty to keep its default, e.g. `hudlcd::0.5`.
 
-Beta syntax can be included in the same tag text:
+Additional syntax can be included in the same tag text:
 
 ```
-hudlcd1 -1*0.5 @1.0 #red monospace background=blue,127 range=100 nohide first
+hudlcd1 -1*0.5 @1.0 #red monospace background=blue,127 opacity=192 range=100 nohide first
 ```
 
-| Beta syntax | Description | Default |
+| Additional syntax | Description | Default |
 |---|---|---|
 | `X*Y` | Surface position, using the same `-1` to `1` coordinate range | `-0.98*-0.2` |
 | `@Scale` | Text scale multiplier | LCD font size |
@@ -56,6 +56,7 @@ hudlcd1 -1*0.5 @1.0 #red monospace background=blue,127 range=100 nohide first
 | `monospace` | Uses the monospace font | LCD font |
 | `background=Color,Opacity` | Draws a background behind the text | Disabled |
 | `bg=Color,Opacity` | Short form of `background` | Disabled |
+| `opacity=N` | Overall surface opacity from `0` (transparent) to `255` (opaque), including text, backgrounds, and script-rendered content | `255` |
 | `range=N` | Shows the surface only on foot within `N` meters and only for the player who owns the block | Disabled |
 | `nohide` | Keeps the surface independent of normal HUD hiding | Disabled |
 | `first` | Allows drawing in first-person view | Any view |
@@ -92,7 +93,7 @@ Stored in `Storage/HudSpriteSettings.json` in your Space Engineers user data fol
 
 Previously, tagged Custom Data lines were assigned to surfaces in order (first tagged line to surface 0, second to surface 1, and so on). Now an unnumbered tag always means surface 0, and other surfaces need an explicit number. Existing setups that relied on multiple unnumbered lines must be renumbered.
 
-HudLcd beta syntax is also supported: Custom Name priority, beta position/scale/color syntax, monospace text, backgrounds, player-only range limits, view restrictions, and `nohide`. Range mode does not include faction or ownership-sharing support.
+The additional HudLcd syntax is also supported: Custom Name priority, position/scale/color syntax, monospace text, backgrounds, player-only range limits, view restrictions, and `nohide`. Range mode does not include faction or ownership-sharing support.
 
 ## Limitations
 
